@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Tracker Pro</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/x-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💳</text></svg>">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-in-out',
+                        'slide-up': 'slideUp 0.3s ease-out',
+                        'bounce-subtle': 'bounceSubtle 0.6s ease-in-out',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    backdropBlur: {
+                        'xs': '2px',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes bounceSubtle {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+        
+        .glassmorphism {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .dark .glassmorphism {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .dark .gradient-bg {
+            background: linear-gradient(135deg, #2D1B69 0%, #11998e 100%);
+        }
+        
+        .ripple {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .ripple:before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+        
+        .ripple:active:before {
+            width: 300px;
+            height: 300px;
+        }
+        
+        .image-preview {
+            max-width: 100%;
+            max-height: 200px;
+            object-fit: contain;
+            border-radius: 8px;
+        }
+        
+        .category-pill {
+            transition: all 0.3s ease;
+        }
+        
+        .category-pill:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+        }
+        
+        .modal-backdrop {
+            backdrop-filter: blur(5px);
+        }
+        
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            background: #f39c12;
+            animation: confetti-fall 3s linear infinite;
+        }
+        
+        @keyframes confetti-fall {
+            0% {
+                transform: translateY(-100vh) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen transition-colors duration-300 bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 dark:from-gray-900 dark:via-purple-900 dark:to-indigo-900">
+    <!-- Header -->
+    <header class="glassmorphism sticky top-0 z-40 border-b border-white/20">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="text-3xl">💳</div>
+                    <h1 class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+                        Payment Tracker Pro
+                    </h1>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    <!-- Search -->
+                    <div class="relative">
+                        <input 
+                            type="text" 
+                            id="searchInput"
+                            placeholder="Search payments..."
+                            class="glassmorphism rounded-full px-4 py-2 pl-10 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-64 placeholder-gray-400 dark:placeholder-gray-300"
+                        >
+                        <svg class="w-4 h-4 absolute left-3 top-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                    </div>
+                    
+                    <!-- Export Button -->
+                    <button 
+                        id="exportBtn"
+                        class="glassmorphism ripple rounded-full p-2 hover:bg-white/20 transition-all duration-300"
+                        title="Export Data"
+                    >
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                    </button>
+                    
+                    <!-- Theme Toggle -->
+                    <button 
+                        id="themeToggle"
+                        class="glassmorphism ripple rounded-full p-2 hover:bg-white/20 transition-all duration-300"
+                    >
+                        <svg class="w-5 h-5 dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                        </svg>
+                        <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="container mx-auto px-4 py-12 text-center">
+        <div class="animate-fade-in">
+            <h2 class="text-5xl md:text-7xl font-bold mb-6 bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
+                Track Your Payments
+            </h2>
+            <h3 class="text-2xl md:text-4xl font-light mb-8 text-gray-700 dark:text-gray-300">
+                Effortlessly
+            </h3>
+            <p class="text-xl text-gray-600 dark:text-gray-400 mb-8 max-w-2xl mx-auto">
+                Manage your PG rent, mess bills, and other expenses with style. Beautiful, intuitive, and powerful.
+            </p>
+            
+            <!-- Quick Stats -->
+            <div id="quickStats" class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto mb-12">
+                <!-- Stats will be populated by JavaScript -->
+            </div>
+        </div>
+    </section>
+
+    <!-- Category Tabs -->
+    <div class="container mx-auto px-4 mb-8">
+        <div class="flex flex-wrap justify-center gap-4">
+            <button class="category-tab glassmorphism rounded-full px-6 py-3 font-medium transition-all duration-300 active" data-category="all">
+                All Payments
+            </button>
+            <button class="category-tab glassmorphism rounded-full px-6 py-3 font-medium transition-all duration-300" data-category="PG Rent">
+                🏠 PG Rent
+            </button>
+            <button class="category-tab glassmorphism rounded-full px-6 py-3 font-medium transition-all duration-300" data-category="Mess">
+                🍽️ Mess
+            </button>
+            <button class="category-tab glassmorphism rounded-full px-6 py-3 font-medium transition-all duration-300" data-category="Other">
+                💼 Other
+            </button>
+        </div>
+    </div>
+
+    <!-- Payments Grid -->
+    <main class="container mx-auto px-4 pb-24">
+        <div id="paymentsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Payment cards will be populated by JavaScript -->
+        </div>
+        
+        <!-- Empty State -->
+        <div id="emptyState" class="text-center py-16 hidden">
+            <div class="text-8xl mb-4">💳</div>
+            <h3 class="text-2xl font-bold mb-2 text-gray-700 dark:text-gray-300">No payments yet</h3>
+            <p class="text-gray-500 dark:text-gray-400 mb-8">Start tracking your expenses by adding your first payment</p>
+            <button 
+                id="addFirstPayment"
+                class="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-full px-8 py-3 font-medium transition-all duration-300 transform hover:scale-105 shadow-lg"
+            >
+                Add Your First Payment
+            </button>
+        </div>
+    </main>
+
+    <!-- Floating Action Button -->
+    <button 
+        id="fabBtn"
+        class="fixed bottom-8 right-8 w-16 h-16 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-full shadow-2xl transition-all duration-300 transform hover:scale-110 hover:rotate-90 z-50 flex items-center justify-center"
+    >
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+        </svg>
+    </button>
+
+    <!-- Add/Edit Payment Modal -->
+    <div id="paymentModal" class="fixed inset-0 z-50 hidden modal-backdrop bg-black/50 backdrop-blur-sm">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="glassmorphism rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto transform transition-all duration-300 scale-95 opacity-0" id="modalContent">
+                <div class="p-6">
+                    <div class="flex items-center justify-between mb-6">
+                        <h3 id="modalTitle" class="text-2xl font-bold text-gray-800 dark:text-white">Add Payment</h3>
+                        <button 
+                            id="closeModal"
+                            class="glassmorphism rounded-full p-2 hover:bg-white/20 transition-colors duration-300"
+                        >
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    
+                    <form id="paymentForm" class="space-y-6">
+                        <!-- Category -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Category</label>
+                            <select id="categorySelect" class="glassmorphism rounded-xl w-full px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                <option value="">Select Category</option>
+                                <option value="PG Rent">🏠 PG Rent</option>
+                                <option value="Mess">🍽️ Mess</option>
+                                <option value="Other">💼 Other</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Date -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Payment Date</label>
+                            <input 
+                                type="date" 
+                                id="paymentDate" 
+                                class="glassmorphism rounded-xl w-full px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                required
+                            >
+                        </div>
+                        
+                        <!-- Amount -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Amount Paid</label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-3 text-gray-500">₹</span>
+                                <input 
+                                    type="number" 
+                                    id="paymentAmount" 
+                                    placeholder="0.00"
+                                    min="0"
+                                    step="0.01"
+                                    class="glassmorphism rounded-xl w-full pl-8 pr-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    required
+                                >
+                            </div>
+                        </div>
+                        
+                        <!-- Screenshot -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Screenshot (Optional)</label>
+                            <input 
+                                type="file" 
+                                id="paymentScreenshot" 
+                                accept="image/*"
+                                class="glassmorphism rounded-xl w-full px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            >
+                            <div id="imagePreview" class="mt-4 hidden">
+                                <img id="previewImg" class="image-preview glassmorphism p-2" alt="Preview">
+                            </div>
+                        </div>
+                        
+                        <!-- Notes -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Notes (Optional)</label>
+                            <textarea 
+                                id="paymentNotes" 
+                                rows="3"
+                                placeholder="Payment details, method used, etc."
+                                class="glassmorphism rounded-xl w-full px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                            ></textarea>
+                        </div>
+                        
+                        <!-- Paid Toggle -->
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Mark as Paid</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="paymentPaid" class="sr-only peer" checked>
+                                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                            </label>
+                        </div>
+                        
+                        <!-- Submit Button -->
+                        <button 
+                            type="submit" 
+                            class="w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-xl py-3 px-6 font-medium transition-all duration-300 transform hover:scale-105 shadow-lg ripple"
+                        >
+                            <span id="submitText">Save Payment</span>
+                        </button>
+                        
+                        <!-- Delete Button (shown in edit mode) -->
+                        <button 
+                            type="button" 
+                            id="deleteBtn"
+                            class="w-full bg-red-500 hover:bg-red-600 text-white rounded-xl py-3 px-6 font-medium transition-all duration-300 transform hover:scale-105 shadow-lg ripple hidden"
+                        >
+                            Delete Payment
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- View Payment Modal -->
+    <div id="viewModal" class="fixed inset-0 z-50 hidden modal-backdrop bg-black/50 backdrop-blur-sm">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="glassmorphism rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto transform transition-all duration-300 scale-95 opacity-0" id="viewModalContent">
+                <div class="p-6">
+                    <div class="flex items-center justify-between mb-6">
+                        <h3 class="text-2xl font-bold text-gray-800 dark:text-white">Payment Details</h3>
+                        <div class="flex space-x-2">
+                            <button 
+                                id="editPaymentBtn"
+                                class="glassmorphism rounded-full p-2 hover:bg-white/20 transition-colors duration-300"
+                                title="Edit"
+                            >
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                </svg>
+                            </button>
+                            <button 
+                                id="closeViewModal"
+                                class="glassmorphism rounded-full p-2 hover:bg-white/20 transition-colors duration-300"
+                            >
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="viewPaymentDetails" class="space-y-4">
+                        <!-- Payment details will be populated by JavaScript -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart Modal -->
+    <div id="chartModal" class="fixed inset-0 z-50 hidden modal-backdrop bg-black/50 backdrop-blur-sm">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="glassmorphism rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto transform transition-all duration-300 scale-95 opacity-0" id="chartModalContent">
+                <div class="p-6">
+                    <div class="flex items-center justify-between mb-6">
+                        <h3 class="text-2xl font-bold text-gray-800 dark:text-white">Payment Statistics</h3>
+                        <button 
+                            id="closeChartModal"
+                            class="glassmorphism rounded-full p-2 hover:bg-white/20 transition-colors duration-300"
+                        >
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    
+                    <div class="relative h-96">
+                        <canvas id="paymentChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
